@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bakery Manager</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--text:#1f2933;--muted:#667085;--line:#dfe3e8;--accent:#2f5d8a;--accent-t:#fff;--warn:#b42318;--warn-bg:#fdeceb;--ok:#18794e;--ok-bg:#e6f4ec}
+@media (prefers-color-scheme:dark){:root{--bg:#15191e;--card:#1e242b;--text:#e8ebef;--muted:#9aa4b0;--line:#323a44;--accent:#6fa3d6;--accent-t:#10161c;--warn:#f08b82;--warn-bg:#3a2220;--ok:#6dd39d;--ok-bg:#1d3329}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 20px}
+header h1{margin:0;font-size:1.25rem}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+nav button{border:1px solid var(--line);background:var(--card);color:var(--text);padding:7px 14px;border-radius:6px;font-size:.95rem;cursor:pointer}
+nav button.on{background:var(--accent);color:var(--accent-t);border-color:var(--accent)}
+main{max-width:1000px;margin:0 auto;padding:20px}
+section{display:none}section.on{display:block}
+h2{font-size:1.1rem;margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px}
+.stat b{display:block;font-size:1.5rem}
+.stat span{color:var(--muted);font-size:.9rem}
+form{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+label{display:flex;flex-direction:column;font-size:.85rem;color:var(--muted);gap:3px}
+input,select,textarea{padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--text);font-size:.95rem;min-width:120px;font-family:inherit}
+textarea{width:100%;min-height:110px;resize:vertical}
+.full{flex:1 1 100%}
+button.go{background:var(--accent);color:var(--accent-t);border:0;padding:9px 16px;border-radius:6px;font-size:.95rem;cursor:pointer}
+button.sm{border:1px solid var(--line);background:var(--card);color:var(--text);padding:3px 9px;border-radius:5px;cursor:pointer;font-size:.85rem}
+button.del{color:var(--warn)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.95rem}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td.msg{white-space:normal;min-width:220px}
+th{color:var(--muted);font-weight:600;font-size:.85rem}
+.tag{padding:2px 8px;border-radius:10px;font-size:.8rem;background:var(--line)}
+.tag.low{background:var(--warn-bg);color:var(--warn)}
+.tag.ok{background:var(--ok-bg);color:var(--ok)}
+.empty{color:var(--muted);padding:10px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.hint{color:var(--muted);font-size:.85rem;margin:0 0 10px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Bakery Manager</h1>
+  <nav id="nav">
+    <button data-t="dash" class="on">Dashboard</button>
+    <button data-t="orders">Orders</button>
+    <button data-t="sales">Sales</button>
+    <button data-t="supply">Supply</button>
+    <button data-t="products">Products</button>
+    <button data-t="customers">Customers</button>
+    <button data-t="messages">Messages</button>
+  </nav>
+</header>
+<main>
+
+<section id="dash" class="on">
+  <div class="stats" id="stats"></div>
+  <div class="card"><h2>Open orders</h2><div class="wrap" id="dashOrders"></div></div>
+  <div class="card"><h2>Low supplies</h2><div id="dashLow"></div></div>
+</section>
+
+<section id="orders">
+  <div class="card"><h2>New order</h2>
+    <form id="orderForm">
+      <label>Customer<input name="customer" id="orderCustomer" list="custList" required></label>
+      <label>Product<select name="product" id="orderProduct" required></select></label>
+      <label>Quantity<input name="qty" type="number" min="1" value="1" required></label>
+      <label>Due date<input name="due" type="date" required></label>
+      <button class="go">Add order</button>
+    </form>
+    <datalist id="custList"></datalist>
+  </div>
+  <div class="card"><h2>All orders</h2><div class="wrap" id="orderList"></div></div>
+</section>
+
+<section id="sales">
+  <div class="card"><h2>Record a sale</h2>
+    <form id="saleForm">
+      <label>Product<select name="product" id="saleProduct" required></select></label>
+      <label>Quantity<input name="qty" type="number" min="1" value="1" required></label>
+      <button class="go">Save sale</button>
+    </form>
+  </div>
+  <div class="card"><h2>Sales history</h2><div class="wrap" id="saleList"></div></div>
+</section>
+
+<section id="supply">
+  <div class="card"><h2>Add supply item</h2>
+    <form id="supplyForm">
+      <label>Item<input name="name" required></label>
+      <label>Amount in stock<input name="qty" type="number" min="0" step="any" required></label>
+      <label>Unit<input name="unit" placeholder="kg, pcs, L" required></label>
+      <label>Low-stock level<input name="min" type="number" min="0" step="any" required></label>
+      <label>Supplier<select name="supplier" id="supplyVendor"></select></label>
+      <button class="go">Add item</button>
+    </form>
+  </div>
+  <div class="card"><h2>Stock</h2><div class="wrap" id="supplyList"></div></div>
+  <div class="card"><h2>Add supplier</h2>
+    <form id="vendorForm">
+      <label>Supplier name<input name="name" required></label>
+      <label>Phone (with country code)<input name="phone" type="tel" placeholder="251911000000" required></label>
+      <label>Supplies<input name="items" placeholder="Flour, sugar"></label>
+      <button class="go">Add supplier</button>
+    </form>
+  </div>
+  <div class="card"><h2>Suppliers</h2><div class="wrap" id="vendorList"></div></div>
+</section>
+
+<section id="products">
+  <div class="card"><h2>Add product</h2>
+    <form id="productForm">
+      <label>Name<input name="name" required></label>
+      <label>Price (Birr)<input name="price" type="number" min="0" step="any" required></label>
+      <button class="go">Add product</button>
+    </form>
+  </div>
+  <div class="card"><h2>Price list</h2><div class="wrap" id="productList"></div></div>
+</section>
+
+<section id="customers">
+  <div class="card"><h2>Add customer</h2>
+    <form id="customerForm">
+      <label>Name<input name="name" required></label>
+      <label>Phone (with country code)<input name="phone" type="tel" placeholder="251911000000" required></label>
+      <label>Notes<input name="note" placeholder="Likes chocolate cake"></label>
+      <button class="go">Add customer</button>
+    </form>
+  </div>
+  <div class="card"><h2>Customers</h2><div class="wrap" id="customerList"></div></div>
+</section>
+
+<section id="messages">
+  <div class="card"><h2>Write a message</h2>
+    <p class="hint">Pick a recipient and a template, edit the text, then open WhatsApp or SMS. Sent messages are saved in the history below.</p>
+    <form id="msgForm">
+      <label>Send to<select id="msgTo"></select></label>
+      <label>Template<select id="msgTpl"></select></label>
+      <div class="full"><textarea id="msgText" placeholder="Message text"></textarea></div>
+    </form>
+    <div class="row">
+      <button class="go" id="sendWa">Open WhatsApp</button>
+      <button class="sm" id="sendSms">Open SMS</button>
+      <button class="sm" id="copyMsg">Copy text</button>
+    </div>
+  </div>
+  <div class="card"><h2>Message history</h2><div class="wrap" id="msgList"></div></div>
+</section>
+
+</main>
+<script>
+const KEY = "bakeryManagerData";
+const STATUSES = ["Pending", "Baking", "Ready", "Delivered"];
+const TEMPLATES = {
+  "Custom message": "",
+  "Order confirmed": "Hello {name}, thank you for your order! We have received it and will let you know when it is ready.",
+  "Order ready": "Hello {name}, your order is ready for pickup. Thank you for choosing us!",
+  "Delivery on the way": "Hello {name}, your order is on its way to you now.",
+  "Thank you": "Hello {name}, thank you for buying from us today. We hope you enjoyed it! Tell us what you think.",
+  "Special offer": "Hello {name}, fresh bread and cakes are waiting for you. Visit us this week for a special offer!",
+  "Supplier reorder": "Hello {name}, we would like to order more supplies. Please confirm what is available and the price."
+};
+let db = load();
+
+function seed() {
+  return {
+    products: [
+      {id: 1, name: "Bread loaf", price: 15},
+      {id: 2, name: "Croissant", price: 25},
+      {id: 3, name: "Birthday cake", price: 650}
+    ],
+    orders: [], sales: [], customers: [], messages: [], vendors: [],
+    supply: [
+      {id: 1, name: "Flour", qty: 50, unit: "kg", min: 10},
+      {id: 2, name: "Sugar", qty: 20, unit: "kg", min: 5},
+      {id: 3, name: "Butter", qty: 8, unit: "kg", min: 3},
+      {id: 4, name: "Eggs", qty: 120, unit: "pcs", min: 30}
+    ]
+  };
+}
+function load() {
+  try {
+    const s = localStorage.getItem(KEY);
+    if (s) { const d = JSON.parse(s); const b = seed(); ["customers","messages","vendors"].forEach(k => { if (!d[k]) d[k] = b[k]; }); return d; }
+  } catch (e) {}
+  return seed();
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} }
+const uid = () => Date.now() + Math.floor(Math.random() * 1000);
+const today = () => new Date().toISOString().slice(0, 10);
+const money = n => Number(n).toLocaleString(undefined, {maximumFractionDigits: 2}) + " Birr";
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const prod = id => db.products.find(p => p.id == id);
+const digits = p => String(p || "").replace(/\D/g, "");
+const isLow = s => Number(s.qty) <= Number(s.min);
+
+function table(heads, rows, empty) {
+  if (!rows.length) return '<div class="empty">' + empty + '</div>';
+  return '<table><thead><tr>' + heads.map(h => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' +
+    rows.map(r => '<tr>' + r.map(c => '<td>' + c + '</td>').join('') + '</tr>').join('') + '</tbody></table>';
+}
+
+// recipients for messages: customers and suppliers
+function recipients() {
+  return [
+    ...db.customers.map(c => ({key: "c" + c.id, name: c.name, phone: c.phone, kind: "Customer"})),
+    ...db.vendors.map(v => ({key: "v" + v.id, name: v.name, phone: v.phone, kind: "Supplier"}))
+  ];
+}
+function fillMessage() {
+  const r = recipients().find(x => x.key === document.getElementById("msgTo").value);
+  const t = TEMPLATES[document.getElementById("msgTpl").value] || "";
+  document.getElementById("msgText").value = t.replace("{name}", r ? r.name : "");
+}
+
+function render() {
+  const opts = db.products.map(p => '<option value="' + p.id + '">' + esc(p.name) + ' (' + money(p.price) + ')</option>').join('');
+  document.getElementById("orderProduct").innerHTML = opts;
+  document.getElementById("saleProduct").innerHTML = opts;
+  document.getElementById("custList").innerHTML = db.customers.map(c => '<option value="' + esc(c.name) + '">').join('');
+  document.getElementById("supplyVendor").innerHTML = '<option value="">None</option>' +
+    db.vendors.map(v => '<option value="' + v.id + '">' + esc(v.name) + '</option>').join('');
+
+  const todaySales = db.sales.filter(s => s.date === today()).reduce((a, s) => a + s.total, 0);
+  const open = db.orders.filter(o => o.status !== "Delivered");
+  const low = db.supply.filter(isLow);
+  document.getElementById("stats").innerHTML =
+    '<div class="stat"><b>' + money(todaySales) + '</b><span>Sales today</span></div>' +
+    '<div class="stat"><b>' + money(db.sales.reduce((a, s) => a + s.total, 0)) + '</b><span>Total sales</span></div>' +
+    '<div class="stat"><b>' + open.length + '</b><span>Open orders</span></div>' +
+    '<div class="stat"><b>' + low.length + '</b><span>Items low on stock</span></div>' +
+    '<div class="stat"><b>' + db.customers.length + '</b><span>Customers</span></div>';
+
+  const orderRows = list => list.map(o => [
+    esc(o.customer), esc(o.name), o.qty, money(o.total), o.due,
+    '<select data-status="' + o.id + '">' + STATUSES.map(s => '<option' + (s === o.status ? ' selected' : '') + '>' + s + '</option>').join('') + '</select>',
+    (db.customers.some(c => c.name === o.customer) ? '<button class="sm" data-notify="' + o.id + '">Message</button> ' : '') +
+    '<button class="sm del" data-delorder="' + o.id + '">Delete</button>'
+  ]);
+  const oh = ["Customer", "Product", "Qty", "Total", "Due", "Status", ""];
+  document.getElementById("dashOrders").innerHTML = table(oh, orderRows(open), "No open orders.");
+  document.getElementById("orderList").innerHTML = table(oh, orderRows([...db.orders].reverse()), "No orders yet. Add one above.");
+  document.getElementById("dashLow").innerHTML = low.length
+    ? low.map(s => '<span class="tag low">' + esc(s.name) + ': ' + s.qty + ' ' + esc(s.unit) + '</span> ').join('')
+    : '<span class="tag ok">All supplies are above their low-stock level.</span>';
+
+  document.getElementById("saleList").innerHTML = table(["Date", "Product", "Qty", "Total", ""],
+    [...db.sales].reverse().map(s => [s.date, esc(s.name), s.qty, money(s.total),
+      s.orderId ? '<span class="tag">From order</span>' : '<button class="sm del" data-delsale="' + s.id + '">Delete</button>']),
+    "No sales recorded yet.");
+
+  document.getElementById("supplyList").innerHTML = table(["Item", "In stock", "Low level", "Supplier", "Status", "Adjust", ""],
+    db.supply.map(s => {
+      const v = db.vendors.find(x => x.id == s.supplier);
+      return [esc(s.name), s.qty + ' ' + esc(s.unit), s.min + ' ' + esc(s.unit), v ? esc(v.name) : '-',
+      isLow(s) ? '<span class="tag low">Low</span>' : '<span class="tag ok">OK</span>',
+      '<button class="sm" data-adj="' + s.id + '" data-d="-1">-1</button> <button class="sm" data-adj="' + s.id + '" data-d="1">+1</button> <button class="sm" data-set="' + s.id + '">Set</button>',
+      (isLow(s) && v ? '<button class="sm" data-reorder="' + s.id + '">Reorder</button> ' : '') +
+      '<button class="sm del" data-delsupply="' + s.id + '">Delete</button>'];
+    }),
+    "No supply items yet.");
+
+  document.getElementById("vendorList").innerHTML = table(["Supplier", "Phone", "Supplies", ""],
+    db.vendors.map(v => [esc(v.name), esc(v.phone), esc(v.items || "-"),
+      '<button class="sm" data-msgto="v' + v.id + '">Message</button> <button class="sm del" data-delvendor="' + v.id + '">Delete</button>']),
+    "No suppliers yet. Add one above.");
+
+  document.getElementById("productList").innerHTML = table(["Product", "Price", ""],
+    db.products.map(p => [esc(p.name), money(p.price), '<button class="sm del" data-delprod="' + p.id + '">Delete</button>']),
+    "No products yet. Add one above.");
+
+  document.getElementById("customerList").innerHTML = table(["Name", "Phone", "Notes", "Orders", ""],
+    db.customers.map(c => [esc(c.name), esc(c.phone), esc(c.note || "-"),
+      db.orders.filter(o => o.customer === c.name).length,
+      '<button class="sm" data-msgto="c' + c.id + '">Message</button> <button class="sm del" data-delcust="' + c.id + '">Delete</button>']),
+    "No customers yet. Add one above.");
+
+  // messages tab: keep current selection if still valid
+  const toSel = document.getElementById("msgTo"), prev = toSel.value;
+  const rec = recipients();
+  toSel.innerHTML = rec.length
+    ? rec.map(r => '<option value="' + r.key + '">' + esc(r.name) + ' (' + r.kind + ')</option>').join('')
+    : '<option value="">Add a customer or supplier first</option>';
+  if (rec.some(r => r.key === prev)) toSel.value = prev;
+  const tplSel = document.getElementById("msgTpl");
+  if (!tplSel.options.length) {
+    tplSel.innerHTML = Object.keys(TEMPLATES).map(k => '<option>' + k + '</option>').join('');
+    fillMessage();
+  }
+  document.getElementById("msgList").innerHTML = table(["Date", "To", "Via", "Message"],
+    [...db.messages].reverse().map(m => [m.date, esc(m.to), m.via, '<div class="msg" style="white-space:normal;min-width:220px">' + esc(m.text) + '</div>']),
+    "No messages sent yet.");
+}
+
+function showTab(t) {
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.t === t));
+  document.querySelectorAll("section").forEach(s => s.classList.toggle("on", s.id === t));
+}
+document.getElementById("nav").addEventListener("click", e => {
+  const t = e.target.dataset.t; if (t) showTab(t);
+});
+
+// forms
+const fd = f => Object.fromEntries(new FormData(f));
+document.getElementById("orderForm").addEventListener("submit", e => {
+  e.preventDefault(); const d = fd(e.target), p = prod(d.product); if (!p) return;
+  db.orders.push({id: uid(), customer: d.customer, name: p.name, price: p.price, qty: +d.qty, total: p.price * d.qty, due: d.due, status: "Pending"});
+  e.target.reset(); e.target.qty.value = 1; save(); render();
+});
+document.getElementById("saleForm").addEventListener("submit", e => {
+  e.preventDefault(); const d = fd(e.target), p = prod(d.product); if (!p) return;
+  db.sales.push({id: uid(), date: today(), name: p.name, qty: +d.qty, total: p.price * d.qty});
+  e.target.qty.value = 1; save(); render();
+});
+document.getElementById("supplyForm").addEventListener("submit", e => {
+  e.preventDefault(); const d = fd(e.target);
+  db.supply.push({id: uid(), name: d.name, qty: +d.qty, unit: d.unit, min: +d.min, supplier: d.supplier});
+  e.target.reset(); save(); render();
+});
+document.getElementById("vendorForm").addEventListener("submit", e => {
+  e.preventDefault(); const d = fd(e.target);
+  db.vendors.push({id: uid(), name: d.name, phone: d.phone, items: d.items});
+  e.target.reset(); save(); render();
+});
+document.getElementById("productForm").addEventListener("submit", e => {
+  e.preventDefault(); const d = fd(e.target);
+  db.products.push({id: uid(), name: d.name, price: +d.price});
+  e.target.reset(); save(); render();
+});
+document.getElementById("customerForm").addEventListener("submit", e => {
+  e.preventDefault(); const d = fd(e.target);
+  db.customers.push({id: uid(), name: d.name, phone: d.phone, note: d.note});
+  e.target.reset(); save(); render();
+});
+
+// messaging
+function openMessage(key, tpl, text) {
+  render();
+  document.getElementById("msgTo").value = key;
+  document.getElementById("msgTpl").value = tpl;
+  fillMessage();
+  if (text) document.getElementById("msgText").value = text;
+  showTab("messages");
+}
+document.getElementById("msgTo").addEventListener("change", fillMessage);
+document.getElementById("msgTpl").addEventListener("change", fillMessage);
+function sendMsg(via) {
+  const r = recipients().find(x => x.key === document.getElementById("msgTo").value);
+  const text = document.getElementById("msgText").value.trim();
+  if (!r) { alert("Add a customer or supplier first."); return; }
+  if (!text) { alert("Write a message first."); return; }
+  const url = via === "WhatsApp"
+    ? "https://wa.me/" + digits(r.phone) + "?text=" + encodeURIComponent(text)
+    : "sms:" + r.phone.replace(/[^\d+]/g, "") + "?body=" + encodeURIComponent(text);
+  db.messages.push({id: uid(), date: today(), to: r.name, via, text});
+  save(); render();
+  window.open(url, "_blank");
+}
+document.getElementById("sendWa").addEventListener("click", () => sendMsg("WhatsApp"));
+document.getElementById("sendSms").addEventListener("click", () => sendMsg("SMS"));
+document.getElementById("copyMsg").addEventListener("click", () => {
+  const t = document.getElementById("msgText"); t.select();
+  try { navigator.clipboard.writeText(t.value); } catch (e) { document.execCommand("copy"); }
+});
+
+// table actions
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return; const D = b.dataset;
+  if (D.delorder) { if (!confirm("Delete this order?")) return; db.orders = db.orders.filter(o => o.id != D.delorder); db.sales = db.sales.filter(s => s.orderId != D.delorder); }
+  else if (D.delsale) { db.sales = db.sales.filter(s => s.id != D.delsale); }
+  else if (D.delsupply) { if (!confirm("Delete this supply item?")) return; db.supply = db.supply.filter(s => s.id != D.delsupply); }
+  else if (D.delprod) { if (!confirm("Delete this product?")) return; db.products = db.products.filter(p => p.id != D.delprod); }
+  else if (D.delcust) { if (!confirm("Delete this customer?")) return; db.customers = db.customers.filter(c => c.id != D.delcust); }
+  else if (D.delvendor) { if (!confirm("Delete this supplier?")) return; db.vendors = db.vendors.filter(v => v.id != D.delvendor); db.supply.forEach(s => { if (s.supplier == D.delvendor) s.supplier = ""; }); }
+  else if (D.adj) { const s = db.supply.find(x => x.id == D.adj); s.qty = Math.max(0, s.qty + Number(D.d)); }
+  else if (D.set) { const s = db.supply.find(x => x.id == D.set); const v = prompt("New amount for " + s.name + " (" + s.unit + "):", s.qty); if (v === null || v === "" || isNaN(v)) return; s.qty = Math.max(0, +v); }
+  else if (D.msgto) { openMessage(D.msgto, D.msgto[0] === "v" ? "Supplier reorder" : "Custom message"); return; }
+  else if (D.notify) {
+    const o = db.orders.find(x => x.id == D.notify), c = db.customers.find(x => x.name === o.customer);
+    if (c) openMessage("c" + c.id, o.status === "Ready" ? "Order ready" : "Order confirmed");
+    return;
+  }
+  else if (D.reorder) {
+    const s = db.supply.find(x => x.id == D.reorder);
+    openMessage("v" + s.supplier, "Supplier reorder",
+      "Hello " + db.vendors.find(v => v.id == s.supplier).name + ", we are running low on " + s.name + " (" + s.qty + " " + s.unit + " left). Please send more and confirm the price.");
+    return;
+  }
+  else return;
+  save(); render();
+});
+document.addEventListener("change", e => {
+  const id = e.target.dataset.status; if (!id) return;
+  const o = db.orders.find(x => x.id == id); o.status = e.target.value;
+  db.sales = db.sales.filter(s => s.orderId != id);
+  if (o.status === "Delivered") db.sales.push({id: uid(), orderId: o.id, date: today(), name: o.name, qty: o.qty, total: o.total});
+  save(); render();
+});
+
+render();
+</script>
+</body>
+</html>
